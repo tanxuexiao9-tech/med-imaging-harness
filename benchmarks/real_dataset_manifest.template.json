@@ -1,0 +1,41 @@
+[
+  {
+    "case_id": "REAL_CT_001",
+    "modality": "ct_3d",
+    "file_path": "ct_cases/patient_001.nii.gz",
+    "gt_diagnosis": "右肺上叶孤立性实性肺结节",
+    "gt_bbox_norm": [520, 310, 680, 470],
+    "gt_slice_index": 42,
+    "naive_units": 64,
+    "clinical_notes": "请替换为脱敏后的真实 CT NIfTI 或 DICOM 序列目录路径"
+  },
+  {
+    "case_id": "REAL_MRI_001",
+    "modality": "mri_3d",
+    "file_path": "mri_cases/brain_flair.nii.gz",
+    "gt_diagnosis": "左侧额叶高信号占位性病变",
+    "gt_bbox_norm": [300, 260, 480, 440],
+    "gt_slice_index": 28,
+    "naive_units": 48,
+    "clinical_notes": "支持单序列 NIfTI/DICOM 或配合 MultiSequenceMRICase 多序列目录"
+  },
+  {
+    "case_id": "REAL_VID_001",
+    "modality": "dynamic_video",
+    "file_path": "video_cases/ceus_001.mp4",
+    "gt_diagnosis": "动脉期快速高增强占位病变",
+    "gt_bbox_norm": [410, 360, 620, 560],
+    "gt_frame_index": 18,
+    "naive_units": 40,
+    "clinical_notes": "支持 MP4/AVI 动态超声或造影视频"
+  },
+  {
+    "case_id": "REAL_WSI_001",
+    "modality": "wsi_pathology",
+    "file_path": "wsi_cases/slide_001.svs",
+    "gt_diagnosis": "局灶性上皮细胞核异型增生",
+    "gt_bbox_norm": [450, 420, 610, 580],
+    "naive_units": 32,
+    "clinical_notes": "支持 SVS/TIFF/NDPI 全视野病理切片（建议安装 openslide）"
+  }
+]

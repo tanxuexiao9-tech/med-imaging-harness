@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Med-Imaging-Harness Workstation v4.1</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="resolution-tip">当前窗口宽度低于 900px，建议使用 1440×900 桌面分辨率以获得完整医学阅片工作台体验。</div>
+  <!-- 顶部主导航 -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span>Med-Imaging-Harness</span>
+      <span class="ver-tag">Workstation v4.1</span>
+    </div>
+
+    <nav class="nav-tabs" aria-label="主功能导航">
+      <button type="button" class="nav-tab" data-page="home">首页</button>
+      <button type="button" class="nav-tab active" data-page="workstation">分析工作台</button>
+      <button type="button" class="nav-tab" data-page="history">分析历史</button>
+      <button type="button" class="nav-tab" data-page="eval">评测中心</button>
+      <button type="button" class="nav-tab" data-page="settings">系统设置</button>
+    </nav>
+
+    <div class="top-right">
+      <div class="mode-switch" title="切换离线模拟演示或联网真实模型推理">
+        <button type="button" id="btnModeMock">模拟演示 (Mock)</button>
+        <button type="button" id="btnModeReal">真实模型</button>
+      </div>
+      <button type="button" class="demo-quick-btn" id="btnQuickDemo5Mod" title="一键跳转工作台并运行五模态联合诊断演示">一键五模态演示</button>
+      <span class="model-pill" id="activeModelPill">-</span>
+    </div>
+  </header>
+
+  <main class="main-host">
+    <!-- ==================== 1. 首页 ==================== -->
+    <section id="page-home" class="page">
+      <div class="std-page">
+        <div class="std-grid-2">
+          <div class="box">
+            <h3>快速导入临床病例</h3>
+            <p style="color:var(--mute);margin:0 0 10px;">支持单张或序列 DICOM (<code>.dcm</code>)、NIfTI (<code>.nii/.nii.gz</code>)、动态视频 (<code>.mp4</code>)、病理切片 (<code>.svs/.tif</code>) 或截图直接拖拽 / <code>Ctrl+V</code> 粘贴。导入后自动分诊并跳转至分析工作台。</p>
+            <div class="dropzone" id="homeDropzone">
+              <strong>点击选择病例文件，或将文件拖入此处</strong>
+              <span>支持多选 .dcm 组成三维 CT/MRI 序列</span>
+            </div>
+          </div>
+          <div class="box">
+            <h3>运行状态与底层适配层</h3>
+            <div id="homeAdapters">加载中...</div>
+          </div>
+        </div>
+
+        <div class="box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 style="margin:0;">内置五模态演示病例 <span class="badge badge-mock">模拟演示数据</span></h3>
+            <button type="button" class="btn-primary" id="btnHomeUnifiedDemo">启动五模态联合演示</button>
+          </div>
+          <table class="std">
+            <thead>
+              <tr><th>病例 ID</th><th>模态</th><th>样本文件</th><th>标注参考</th><th>操作</th></tr>
+            </thead>
+            <tbody id="homeSampleTable"></tbody>
+          </table>
+        </div>
+        <div class="box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">最近分析记录</h3>
+            <button type="button" class="btn" id="btnHomeGoHistory">查看全部历史</button>
+          </div>
+          <div id="homeRecentTraj" style="font-size:12px;color:var(--mute);">暂无历史分析记录</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 分析工作台 (核心PACS布局) ==================== -->
+    <section id="page-workstation" class="page active">
+      <div class="ws-grid" id="wsGrid">
+        <!-- 左侧：病例信息与序列列表 -->
+        <aside class="ws-left">
+          <div class="pane-head">
+            <span>病例与序列</span>
+            <span class="badge badge-info" id="wsModeBadge">-</span>
+          </div>
+          <div class="pane-body">
+            <input type="file" id="globalFileInput" multiple accept=".dcm,.nii,.gz,.npz,.mp4,.avi,.tif,.tiff,.svs,.png,.jpg" style="display:none" />
+            <div class="dropzone" id="wsDropzone">
+              <strong>+ 导入影像文件 / Ctrl+V</strong>
+              <span>自动识别 CT / MRI / 超声 / 动态 / WSI</span>
+            </div>
+
+            <div class="meta-kv">
+              <span class="k">Case ID</span><span class="v" id="metaCaseId">-</span>
+              <span class="k">模态</span><span class="v" id="metaModality">-</span>
+              <span class="k">来源文件</span><span class="v" id="metaFile">-</span>
+              <span class="k">数据状态</span><span class="v" id="metaStatus">待载入</span>
+            </div>
+
+            <div style="font-size:11px;font-weight:600;color:var(--mute);margin-bottom:6px;">内置病例序列</div>
+            <div id="wsCaseList"></div>
+          </div>
+        </aside>
+
+        <!-- 中间：深色医学影像查看器 -->
+        <section class="ws-center">
+          <div class="vp-toolbar">
+            <div class="vp-tools-group">
+              <strong id="vpTitle">医学影像阅片视口</strong>
+              <span id="vpViewId" style="font-family:var(--mono);color:#5eead4;"></span>
+            </div>
+            <div class="vp-tools-group">
+              <button type="button" class="vp-btn" id="btnZoomOut">- 缩小</button>
+              <span id="vpZoomLabel" style="font-family:var(--mono);min-width:42px;text-align:center;">100%</span>
+              <button type="button" class="vp-btn" id="btnZoomIn">+ 放大</button>
+              <button type="button" class="vp-btn" id="btnResetView" title="适配窗口">适配 Fit</button>
+              <button type="button" class="vp-btn" id="btnOrigSize" title="按 1:1 原始像素尺寸查看">1:1</button>
+              <button type="button" class="vp-btn" id="btnToggleGrid" title="切换参考网格">网格: 关</button>
+              <button type="button" class="vp-btn active" id="btnToggleOverlay">ROI 叠加: 开</button>
+              <button type="button" class="vp-btn" id="btnToggleMpr" style="background:#0284c7;color:#fff;border-color:#38bdf8;" title="在 EXE 内原生开启 3D Slicer 同款三平面四视图（轴/冠/矢+实时HU探针）">原生 MPR 三视图</button>
+              <button type="button" class="vp-btn" id="btnOpenInSlicer" title="可选：外部拉起本地 3D Slicer">外部 Slicer</button>
+              <label style="font-size:11px;color:#94a3b8;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="CT/MRI 分析完成后自动拉起 3D Slicer 查看"><input type="checkbox" id="chkAutoSlicer" />自动联动</label>
+            </div>
+          </div>
+
+          <div class="vp-canvas-area" id="vpCanvasArea">
+            <div class="vp-hud" id="vpHud">等待载入影像视图...</div>
+            <div class="vp-empty" id="vpEmpty">从左侧选择病例或导入本地影像文件后，点击右侧「开始智能分析」</div>
+            <div class="vp-stage" id="vpStage" style="display:none;">
+              <img id="vpImage" src="" alt="医学影像视图" />
+              <div class="vp-grid-overlay" id="vpGridOverlay"></div>
+              <svg class="vp-svg" id="vpSvg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+            </div>
+            <!-- 原生 3D Slicer 风格三平面四视图（无需外部软件，直接内置在 EXE 窗口内） -->
+            <div class="mpr-grid" id="vpMprGrid" style="display:none;">
+              <div class="mpr-pane">
+                <div class="mpr-hdr mpr-hdr-ax"><span>Axial 横断位 (R)</span><span id="mprAxLbl">Z: -</span></div>
+                <div class="mpr-stage" id="mprAxStage">
+                  <div class="mpr-img-box" id="mprAxBox">
+                    <img id="mprAxImg" src="" alt="Axial" />
+                    <div class="mpr-ch-h" id="mprAxChH"></div>
+                    <div class="mpr-ch-v" id="mprAxChV"></div>
+                    <div class="mpr-roi" id="mprAxRoi"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="mpr-pane">
+                <div class="mpr-hdr mpr-hdr-co"><span>Coronal 冠状位 (G)</span><span id="mprCoLbl">Y: -</span></div>
+                <div class="mpr-stage" id="mprCoStage">
+                  <div class="mpr-img-box" id="mprCoBox">
+                    <img id="mprCoImg" src="" alt="Coronal" />
+                    <div class="mpr-ch-h" id="mprCoChH"></div>
+                    <div class="mpr-ch-v" id="mprCoChV"></div>
+                    <div class="mpr-roi" id="mprCoRoi"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="mpr-pane">
+                <div class="mpr-hdr mpr-hdr-sa"><span>Sagittal 矢状位 (Y)</span><span id="mprSaLbl">X: -</span></div>
+                <div class="mpr-stage" id="mprSaStage">
+                  <div class="mpr-img-box" id="mprSaBox">
+                    <img id="mprSaImg" src="" alt="Sagittal" />
+                    <div class="mpr-ch-h" id="mprSaChH"></div>
+                    <div class="mpr-ch-v" id="mprSaChV"></div>
+                    <div class="mpr-roi" id="mprSaRoi"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="mpr-pane">
+                <div class="mpr-hdr mpr-hdr-info"><span>Data Probe &amp; 临床调窗 (3D Slicer 内核)</span><span id="mprCoordSys">LPS</span></div>
+                <div class="mpr-info-body">
+                  <div class="mpr-probe-grid">
+                    <div class="mpr-probe-card"><div class="mpr-probe-k">十字线实时 HU / 灰度</div><div class="mpr-probe-v" id="mprHuVal">- HU</div></div>
+                    <div class="mpr-probe-card"><div class="mpr-probe-k">体素坐标 (X, Y, Z)</div><div class="mpr-probe-v" id="mprVoxelVal">-</div></div>
+                    <div class="mpr-probe-card" style="grid-column:span 2;"><div class="mpr-probe-k">物理空间坐标 (mm)</div><div class="mpr-probe-v" id="mprPhysVal">-</div></div>
+                  </div>
+                  <div class="mpr-win-bar" id="mprWinBar">
+                    <button type="button" class="mpr-win-btn active" data-win="lung">肺窗</button>
+                    <button type="button" class="mpr-win-btn" data-win="mediastinum">纵隔窗</button>
+                    <button type="button" class="mpr-win-btn" data-win="bone">骨窗</button>
+                    <button type="button" class="mpr-win-btn" data-win="brain">脑窗</button>
+                    <button type="button" class="mpr-win-btn" data-win="default">默认</button>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;font-size:11px;">
+                    <span>WW:</span><input type="number" id="mprWwInput" value="1500" style="width:68px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:2px 4px;" />
+                    <span>WL:</span><input type="number" id="mprWlInput" value="-600" style="width:68px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:2px 4px;" />
+                    <button type="button" class="mpr-win-btn" id="btnMprApplyWl">应用</button>
+                  </div>
+                  <div class="mpr-cine-ctrl">
+                    <button type="button" class="mpr-win-btn active" id="btnMprPlay">▶ 动态播放</button>
+                    <select id="mprPlayAxis" title="动态播放切面轴向">
+                      <option value="axial">横断位 Z</option>
+                      <option value="coronal">冠状位 Y</option>
+                      <option value="sagittal">矢状位 X</option>
+                    </select>
+                    <select id="mprPlayFps" title="播放速度">
+                      <option value="2">慢 (2 fps)</option>
+                      <option value="5" selected>中 (5 fps)</option>
+                      <option value="10">快 (10 fps)</option>
+                    </select>
+                  </div>
+                  <div class="mpr-sliders">
+                    <div class="mpr-slider-row"><span style="color:#f87171;">Z</span><input type="range" id="mprSliderZ" min="0" max="1" value="0" /></div>
+                    <div class="mpr-slider-row"><span style="color:#4ade80;">Y</span><input type="range" id="mprSliderY" min="0" max="1" value="0" /></div>
+                    <div class="mpr-slider-row"><span style="color:#facc15;">X</span><input type="range" id="mprSliderX" min="0" max="1" value="0" /></div>
+                  </div>
+                  <div style="font-size:11px;color:#94a3b8;">支持：<strong>动态播放</strong>、<strong>拖动 Z/Y/X 滑块</strong>、任意切面<strong>点击同步十字线</strong>与<strong>滚轮切层</strong>。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CT/MRI 动态切片巡航（Cine Playback & MPR） -->
+          <div class="vp-cine-bar" id="vpCineBar" style="display:none;">
+            <button type="button" class="vp-btn" id="btnCinePlay">动态播放</button>
+            <select id="cinePlane" title="切面方向 (MPR)">
+              <option value="axial">横断位 Axial</option>
+              <option value="coronal">冠状位 Coronal</option>
+              <option value="sagittal">矢状位 Sagittal</option>
+            </select>
+            <select id="cineWindow" title="窗宽窗位预设">
+              <option value="default">默认窗</option>
+              <option value="lung">肺窗 (Lung)</option>
+              <option value="mediastinum">纵隔窗</option>
+              <option value="bone">骨窗 (Bone)</option>
+              <option value="brain">脑窗 (Brain)</option>
+            </select>
+            <span style="color:#94a3b8;">WW:</span><input id="cineWW" type="number" value="1500" style="width:58px;background:#182230;border:1px solid #2c3b50;color:#e2e8f0;padding:2px 4px;font-size:11px;" title="自定义窗宽 WW" />
+            <span style="color:#94a3b8;">WL:</span><input id="cineWL" type="number" value="-600" style="width:58px;background:#182230;border:1px solid #2c3b50;color:#e2e8f0;padding:2px 4px;font-size:11px;" title="自定义窗位 WL" />
+            <select id="cineFps" title="动态播放速度">
+              <option value="250">0.5x</option>
+              <option value="125" selected>1x</option>
+              <option value="65">2x</option>
+            </select>
+            <input type="range" class="vp-cine-slider" id="cineSlider" min="0" max="0" value="0" />
+            <span class="vp-cine-idx" id="cineIndexLabel">0 / 0</span>
+          </div>
+
+          <!-- 动态影像（超声/造影视频）时间轴控制栏 -->
+          <div class="vp-cine-bar" id="vpVideoBar" style="display:none;">
+            <button type="button" class="vp-btn" id="btnVideoPlay">播放视频</button>
+            <select id="videoFps" title="播放倍速">
+              <option value="200">0.5x</option>
+              <option value="100" selected>1x</option>
+              <option value="50">2x</option>
+            </select>
+            <input type="range" class="vp-cine-slider" id="videoSlider" min="0" max="0" value="0" />
+            <span class="vp-cine-idx" id="videoIndexLabel">F0 / 0 (0.0s)</span>
+          </div>
+
+          <!-- WSI 全视野病理切片多倍率缩放与区域导航栏 -->
+          <div class="vp-cine-bar" id="vpWsiBar" style="display:none;">
+            <button type="button" class="vp-btn active" id="btnWsiOverview">全览概览</button>
+            <select id="wsiLevel" title="金字塔倍率层级"></select>
+            <span style="color:#94a3b8;">X:</span>
+            <input type="range" id="wsiX" min="0" max="1000" value="500" style="width:90px;accent-color:#14b8a6;" />
+            <span style="color:#94a3b8;">Y:</span>
+            <input type="range" id="wsiY" min="0" max="1000" value="500" style="width:90px;accent-color:#14b8a6;" />
+            <button type="button" class="vp-btn" id="btnWsiLoadTile">查看高倍视野</button>
+            <span class="vp-cine-idx" id="wsiMetaLabel" style="min-width:120px;">点击全览图即可局部放大</span>
+          </div>
+
+          <!-- 视图缩略图切换带 -->
+          <div class="vp-strip" id="vpStrip">
+            <span style="font-size:11px;color:#64748b;">运行分析后，此处自动归档概览图与每步精查 ROI 视图</span>
+          </div>
+        </section>
+
+        <!-- 底部：Agent 执行时间线 -->
+        <section class="ws-bottom">
+          <div class="pane-head">
+            <span>Agent 实时执行时间线（SSE）</span>
+            <div style="display:flex;align-items:center;gap:10px;"><span id="tlSummary" style="font-family:var(--mono);font-size:11px;color:var(--mute);">就绪</span><button type="button" class="btn" id="btnToggleTimeline" style="padding:2px 8px;font-size:11px;">折叠</button></div>
+          </div>
+          <div class="timeline-list" id="timelineList">
+            <div style="color:var(--mute);font-size:12px;padding:8px 4px;">尚未执行分析任务。启动后将按时间顺序实时记录每个阶段、工具入参、输出与耗时。</div>
+          </div>
+        </section>
+
+        <!-- 右侧：AI 分析、证据链与结构化诊断面板 -->
+        <aside class="ws-right">
+          <div class="subtabs">
+            <button type="button" class="subtab active" data-sub="report">摘要/报告</button>
+            <button type="button" class="subtab" data-sub="evidence">证据 (<span id="evCount">0</span>)</button>
+            <button type="button" class="subtab" data-sub="tools">工具 (<span id="toolCount">0</span>)</button>
+            <button type="button" class="subtab" data-sub="thinking">推理</button>
+          </div>
+
+          <div id="sub-report" class="subpane active">
+            <div class="diag-section">
+              <div class="diag-label">验证状态与数据来源</div>
+              <div id="repBadges"><span class="badge badge-info">待分析</span></div>
+            </div>
+            <div class="diag-section">
+              <div class="diag-label">主要诊断结论</div>
+              <div class="diag-main" id="repPrimary">-</div>
+            </div>
+            <div class="diag-section">
+              <div class="diag-label">病灶五维核心特征（性质 / 密度 / 大小 / 边缘 / 活动度）</div>
+              <div id="repLesion5Dim" style="font-size:12px;color:var(--ink-2);line-height:1.6;">等待分析后自动提取...</div>
+            </div>
+            <div class="diag-section">
+              <div class="diag-label">鉴别诊断</div>
+              <div id="repDiff" style="color:var(--ink-2);">-</div>
+            </div>
+            <div class="diag-section">
+              <div class="diag-label">置信度与性能指标</div>
+              <div id="repMetrics" style="font-family:var(--mono);font-size:11px;color:var(--ink-2);">-</div>
+            </div>
+            <div class="diag-section">
+              <div class="diag-label">综合推理摘要</div>
+              <div id="repSummary" style="color:var(--ink-2);line-height:1.55;">-</div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:8px;">
+              <button type="button" class="btn" id="btnExportJson">导出 JSON 报告</button>
+              <button type="button" class="btn" id="btnCopyJson">复制 JSON</button>
+              <button type="button" class="btn" id="btnExportMd">导出 Markdown</button>
+              <button type="button" class="btn-primary" id="btnExportHtml">导出医学报告 HTML</button>
+              <button type="button" class="btn" id="btnExportSlicerRoi" title="导出标准 3D Slicer Markups ROI (.mrk.json)">导出 Slicer ROI</button>
+            </div>
+            <p style="font-size:11px;color:var(--mute);margin-top:10px;">免责声明：本系统输出仅供医学影像研究与辅助分析参考，不可替代执业医师临床诊断。</p>
+          </div>
+
+          <div id="sub-evidence" class="subpane">
+            <div style="font-size:11px;color:var(--mute);margin-bottom:8px;">点击任意证据项，中间影像查看器将自动跳转并高亮对应病灶区域与空间坐标。</div>
+            <div id="evidenceList">暂无已提交证据。</div>
+          </div>
+
+          <div id="sub-tools" class="subpane">
+            <div style="font-size:11px;color:var(--mute);margin-bottom:8px;">记录本轮分析所有真实工具调用、参数摘要与耗时（点击可展开结构化返回）。</div>
+            <div id="toolCardList">暂无工具调用记录。</div>
+          </div>
+
+          <div id="sub-thinking" class="subpane">
+            <div class="diag-label">实时流式推理与沙盒定量扫描日志</div>
+            <div class="think-log" id="thinkLog">等待任务启动...</div>
+          </div>
+
+          <!-- 底部操作控制区 -->
+          <div class="cmd-dock">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select id="wsRunScope" style="flex:1;" title="分析范围">
+                <option value="agent_case">单病例自主分诊</option>
+                <option value="unified_all">五模态联合诊断</option>
+              </select>
+              <select id="wsProfileSelect" style="flex:1;" title="专病模板 Profile"></select>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="btn-primary" id="btnRunAnalysis" style="flex:1;">开始分析</button>
+              <button type="button" class="btn" id="btnRetryAnalysis" style="display:none;">重试</button>
+            </div>
+            <input id="wsPromptInput" type="text" placeholder="可选临床分析指令（例如：重点排查右肺上叶实性结节边界）" />
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 分析历史 ==================== -->
+    <section id="page-history" class="page">
+      <div class="std-page">
+        <div class="box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div><h3 style="margin:0;">历史记录 · 轨迹回放（JSONL）</h3><span style="font-size:11px;color:var(--mute);">以下为历史执行轨迹文件，与当前工作台实时状态严格区分</span></div>
+            <div style="display:flex;gap:8px;align-items:center;"><select id="historyDays" title="时间范围筛选">
+                <option value="7" selected>最近 7 天</option>
+                <option value="30">最近 30 天</option>
+                <option value="all">全部历史</option>
+              </select>
+              <input id="historyFilter" type="text" placeholder="按病例 ID / 诊断筛选..." style="width:200px;" /><button type="button" class="btn" id="btnRefreshHistory">刷新列表</button></div>
+          </div>
+          <div class="std-grid-2">
+            <div>
+              <table class="std">
+                <thead><tr><th>分析时间</th><th>病例 ID</th><th>模态</th><th>主要诊断</th><th>操作</th></tr></thead>
+                <tbody id="historyTableBody"></tbody>
+              </table>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+                <div class="diag-label" style="margin:0;">患者历史诊断报告还原</div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn" id="btnHistRestoreWs" style="padding:3px 10px;font-size:11px;">恢复到工作台</button>
+                  <button type="button" class="btn" id="btnHistExportMd" style="padding:3px 10px;font-size:11px;">导出 MD</button>
+                  <button type="button" class="btn-primary" id="btnHistExportHtml" style="padding:3px 10px;font-size:11px;">导出医学报告 HTML</button>
+                </div>
+              </div>
+              <div id="historyReportCard" style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:12px;margin-bottom:10px;font-size:12.5px;line-height:1.65;color:#e2e8f0;">
+                点击左侧任意历史患者记录，此处将直接还原该患者的完整临床诊断报告、病灶五维特征与定位证据链...
+              </div>
+              <details>
+                <summary style="cursor:pointer;font-size:11px;color:var(--mute);margin-bottom:6px;">展开查看原始 JSONL 轨迹明细</summary>
+                <pre class="code" id="historyDetail">选择左侧任意轨迹文件查看完整事件记录...</pre>
+              </details>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 评测中心 ==================== -->
+    <section id="page-eval" class="page">
+      <div class="std-page">
+        <div class="box">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <h3 style="margin:0;">四维分离式评测中心</h3>
+              <span style="font-size:12px;color:var(--mute);">严格区分离线 Mock 演示与真实模型评测，分别统计诊断、定位、证据溯源与工具效率。</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn" id="btnRunSelfTest">运行系统自检</button>
+              <button type="button" class="btn" id="btnRunMockEval">运行离线 Mock 演示评测</button>
+              <button type="button" class="btn-primary" id="btnRunRealEval">使用当前真实模型评测</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="std-grid-4">
+          <div class="box"><div class="diag-label">诊断准确率</div><div class="metric-val" id="evAcc">-</div><div class="metric-sub" id="evModeNote">-</div></div>
+          <div class="box"><div class="diag-label">病灶定位 Mean IoU</div><div class="metric-val" id="evIou">-</div><div class="metric-sub" id="evIou50">-</div></div>
+          <div class="box"><div class="diag-label">已验证证据比例</div><div class="metric-val" id="evGround">-</div><div class="metric-sub" id="evGroundSub">-</div></div>
+          <div class="box"><div class="diag-label">效率 / 失败率</div><div class="metric-val" id="evEff">-</div><div class="metric-sub" id="evTok">-</div></div>
+        </div>
+
+        <div class="box" id="selfTestBox" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">系统核心功能自检结果</h3>
+            <span class="tag" id="selfTestSummary">-</span>
+          </div>
+          <table class="std">
+            <thead><tr><th>模块</th><th>检测项</th><th>状态</th><th>耗时</th><th>说明</th></tr></thead>
+            <tbody id="selfTestBody"></tbody>
+          </table>
+        </div>
+
+        <div id="evalModeBanner" class="eval-banner mock" style="display:none;">
+          <span id="evalBannerText">-</span>
+          <span id="evalBannerSub" style="font-family:var(--mono);font-size:11px;">-</span>
+        </div>
+
+        <div class="box" id="evalVizBox" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">各病例定位 IoU 与耗时可视化对比</h3>
+            <span style="font-size:11px;color:var(--mute);">青绿色：诊断命中且 IoU ≥ 0.5 · 琥珀/红色：需专家复核</span>
+          </div>
+          <div class="eval-chart-wrap" id="evalChartWrap"></div>
+        </div>
+
+        <div class="box" id="evalCasesBox" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">评测病例明细与错误复核联动</h3>
+            <span class="tag" id="evalQueueCount">待复核: 0</span>
+          </div>
+          <table class="std">
+            <thead><tr><th>病例 ID</th><th>模态</th><th>主要诊断</th><th>IoU</th><th>已验证证据</th><th>耗时</th><th>操作</th></tr></thead>
+            <tbody id="evalCasesBody"></tbody>
+          </table>
+        </div>
+
+        <div class="box">
+          <h3>详细评测报告与专家复核队列</h3>
+          <pre class="code" id="evalReportRaw">点击上方按钮运行评测，结果将实时展示于此...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. 系统设置 ==================== -->
+    <section id="page-settings" class="page">
+      <div class="std-page">
+        <div class="std-grid-2">
+          <div class="box">
+            <h3>模型接口与连通性测试</h3>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <label>模型供应商</label>
+              <select id="setProvider"></select>
+              <label>Base URL</label>
+              <input id="setBaseUrl" />
+              <label>Model Name</label>
+              <input id="setModelName" />
+              <label>API Key（仅保存在本地 .med_harness/，不写入日志）</label>
+              <input id="setApiKey" type="password" />
+              <label>Temperature</label>
+              <input id="setTemp" type="number" step="0.05" min="0" max="1" value="0.1" />
+              <div style="display:flex;gap:8px;margin-top:6px;">
+                <button type="button" class="btn-primary" id="btnSaveModel">保存并激活</button>
+                <button type="button" class="btn" id="btnPingModel">测试连通性</button>
+              </div>
+              <pre class="code" id="setPingOut" style="max-height:140px;">等待测试...</pre>
+            </div>
+          </div>
+
+          <div class="box">
+            <h3>插件与运行时参数</h3>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <label><input type="checkbox" id="setGuard" /> 反幻觉证据校验器 (EvidenceGuard)</label>
+              <label><input type="checkbox" id="setPrune" /> 视觉 Token 滑动裁剪 (VisualMemoryBudget)</label>
+              <label><input type="checkbox" id="setTraj" /> 追加式 JSONL 轨迹审计</label>
+              <label><input type="checkbox" id="setMinimal" /> 专病最小工具锁定</label>
+              <label><input type="checkbox" id="setTextOnly" /> 纯文本定量模式（适配 DeepSeek 零视觉 Token）</label>
+              <div style="display:flex;gap:10px;margin-top:6px;">
+                <label>max_steps <input id="setMaxSteps" type="number" min="2" max="12" style="width:64px" /></label>
+                <label>概览尺寸 <input id="setOvSize" type="number" step="56" style="width:76px" /></label>
+                <label>ROI 尺寸 <input id="setRoiSize" type="number" step="56" style="width:76px" /></label>
+              </div>
+              <button type="button" class="btn-primary" id="btnSavePlugins" style="align-self:flex-start;margin-top:6px;">保存插件配置</button>
+            </div>
+          </div>
+        </div>
+
+        <details class="box" style="margin-top:14px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:13px;color:var(--color-text);">高级设置：全局 System Prompt 与专病模板（Profile）配置</summary>
+          <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <label style="font-weight:600;">全局 System Prompt</label>
+              <button type="button" class="btn-primary" id="btnSavePrompt">保存 System Prompt</button>
+            </div>
+            <textarea id="edSystemPrompt" rows="5" style="width:100%;"></textarea>
+
+            <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <label style="font-weight:600;">专病模板：</label>
+              <select id="edProfileSelect" style="min-width:240px;"></select>
+              <button type="button" class="btn" id="btnNewProfile">+ 新建专病</button>
+              <button type="button" class="btn-primary" id="btnSaveProfile">保存专病配置</button>
+            </div>
+            <div class="std-grid-2">
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <label>显示名称</label><input id="edProfLabel" />
+                <label>绑定模态</label>
+                <select id="edProfModality">
+                  <option value="ct_3d">ct_3d</option>
+                  <option value="mri_3d">mri_3d</option>
+                  <option value="ultrasound">ultrasound</option>
+                  <option value="dynamic_video">dynamic_video</option>
+                  <option value="wsi_pathology">wsi_pathology</option>
+                </select>
+                <label>允许工具（逗号分隔）</label><input id="edProfTools" />
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <label>候选诊断（每行一个）</label>
+                <textarea id="edProfCandidates" rows="5"></textarea>
+              </div>
+            </div>
+            <label>专病定向指令</label>
+            <textarea id="edProfInstruction" rows="4" style="width:100%;"></textarea>
+          </div>
+        </details>
+
+        <details class="box" style="margin-top:14px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:13px;color:var(--color-text);">模型调试工具：纯对话测试（/api/direct-chat）</summary>
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+            <span style="font-size:11px;color:var(--mute);">用于快速验证当前激活大模型的文本响应，不占用医学影像分析主工作台。</span>
+            <div style="display:flex;gap:8px;">
+              <input id="directChatInput" type="text" placeholder="输入测试问题，例如：简述实性肺结节的典型 CT 征象" style="flex:1;" />
+              <button type="button" class="btn-primary" id="btnSendDirectChat">发送调试消息</button>
+            </div>
+            <pre class="code" id="directChatOut">尚未发送调试消息...</pre>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">已保存</div>
+  <script src="/static/app.js"></script>
+
+  <!-- 全局实时文件上传进度条 -->
+  <div class="upload-prog-box" id="uploadProgressBox">
+    <div class="upload-prog-hdr">
+      <span id="uploadProgTitle">正在导入影像文件...</span>
+      <span id="uploadProgPct" style="color:#38bdf8;font-family:var(--mono);">0%</span>
+    </div>
+    <div class="upload-prog-track"><div class="upload-prog-fill" id="uploadProgFill"></div></div>
+    <div class="upload-prog-sub" id="uploadProgSub">准备读取文件...</div>
+  </div>
+</body>
+</html>

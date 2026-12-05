@@ -1,0 +1,219 @@
+{
+  "schema_version": "1.0.0",
+  "coordinate_convention": "All bounding boxes use normalized [x1, y1, x2, y2] integers in [0, 1000] relative to the viewed image.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "navigate_3d_volume",
+        "description": "浏览 CT 或 MRI 三维体数据。支持按解剖轴位（axial/coronal/sagittal）抽取切片拼图，或对指定切片区间和 ROI 区域进行调窗高清放大。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "case_id": {
+              "type": "string",
+              "description": "当前病例唯一标识"
+            },
+            "axis": {
+              "type": "string",
+              "enum": [
+                "axial",
+                "coronal",
+                "sagittal"
+              ],
+              "description": "观察切面方向，默认 axial（横断面）"
+            },
+            "slice_start": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "起始切片索引（从 0 开始）"
+            },
+            "slice_end": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "结束切片索引（包含）"
+            },
+            "window_preset": {
+              "type": "string",
+              "enum": [
+                "default",
+                "lung",
+                "mediastinum",
+                "bone",
+                "brain"
+              ],
+              "description": "CT 预设窗宽窗位；MRI 保持 default"
+            },
+            "roi_box": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "minItems": 4,
+              "maxItems": 4,
+              "description": "可选局部放大框 [x1, y1, x2, y2]，传入时返回高分辨率局部裁剪图"
+            }
+          },
+          "required": [
+            "case_id",
+            "axis",
+            "slice_start",
+            "slice_end"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "analyze_temporal_frames",
+        "description": "分析超声或动态影像的时间序列帧。支持按均匀采样或运动/亮度变化峰值抽帧，并支持围绕候选框追踪病灶在时间轴上的变化。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "case_id": {
+              "type": "string",
+              "description": "当前病例唯一标识"
+            },
+            "frame_start": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "起始帧编号"
+            },
+            "frame_end": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "结束帧编号"
+            },
+            "sample_mode": {
+              "type": "string",
+              "enum": [
+                "uniform",
+                "motion_peak"
+              ],
+              "description": "采样策略：uniform 均匀抽帧；motion_peak 自动挑选变化最剧烈的关键帧"
+            },
+            "max_frames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16,
+              "description": "单次最多抽取帧数，默认 9（生成 3x3 拼图）或 4"
+            },
+            "track_box": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "minItems": 4,
+              "maxItems": 4,
+              "description": "可选追踪框 [x1, y1, x2, y2]，用于局部放大观察该区域随时间变化"
+            }
+          },
+          "required": [
+            "case_id",
+            "frame_start",
+            "frame_end",
+            "sample_mode"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "browse_wsi_pyramid",
+        "description": "按金字塔层级浏览全视野病理切片（WSI）。先在低倍层定位组织结构，再指定中心坐标下钻至中/高倍层查看细胞核细节。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "case_id": {
+              "type": "string",
+              "description": "当前病例唯一标识"
+            },
+            "level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4,
+              "description": "金字塔层级：数值越大越宏观（如 3 为低倍概览），0 为最高倍原始清晰度"
+            },
+            "center_x_norm": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "目标区域中心点归一化 X 坐标（0-1000）"
+            },
+            "center_y_norm": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "目标区域中心点归一化 Y 坐标（0-1000）"
+            },
+            "tile_size": {
+              "type": "integer",
+              "enum": [
+                448,
+                896
+              ],
+              "description": "返回图像块边长像素，精查建议 448"
+            }
+          },
+          "required": [
+            "case_id",
+            "level",
+            "center_x_norm",
+            "center_y_norm"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "commit_evidence_and_measure",
+        "description": "提交已定位的可疑病灶作为诊断证据。工具会校验坐标有效性、计算基础定量指标（面积/长短径/灰度均值）并返回可引用的 evidence_id。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "case_id": {
+              "type": "string",
+              "description": "当前病例唯一标识"
+            },
+            "modality_anchor": {
+              "type": "string",
+              "description": "锚点位置描述，例如 'axial_slice_24'、'frames_18_32' 或 'wsi_level0_x12000_y8400'"
+            },
+            "bbox_norm": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "minItems": 4,
+              "maxItems": 4,
+              "description": "病灶归一化边界框 [x1, y1, x2, y2]"
+            },
+            "finding": {
+              "type": "string",
+              "description": "该区域观察到的关键影像/病理征象描述"
+            },
+            "source_view_id": {
+              "type": "string",
+              "description": "真实来源视图编号（如 VW-02，必须来自此前浏览工具返回的 view_id；无真实视图来源将被 SpatialValidator 标记为未验证）"
+            }
+          },
+          "required": [
+            "case_id",
+            "modality_anchor",
+            "bbox_norm",
+            "finding"
+          ]
+        }
+      }
+    }
+  ]
+}

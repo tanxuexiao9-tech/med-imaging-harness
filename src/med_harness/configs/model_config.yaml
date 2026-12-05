@@ -1,0 +1,98 @@
+model:
+  # 支持任何 OpenAI 兼容接口：
+  # - DeepSeek API: https://api.deepseek.com/v1 (model: deepseek-chat / deepseek-reasoner, env: DEEPSEEK_API_KEY)
+  # - 通义千问 DashScope: https://dashscope.aliyuncs.com/compatible-mode/v1 (model: qwen-vl-max)
+  # - Gemini OpenAI 兼容: https://generativelanguage.googleapis.com/v1beta/openai (model: gemini-2.5-flash)
+  # - OpenAI: https://api.openai.com/v1 (model: gpt-4o)
+  base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+  model_name: "qwen-vl-max"
+  api_key_env: "DASHSCOPE_API_KEY"
+  temperature: 0.1
+  timeout_seconds: 60
+
+agent:
+  max_steps: 6
+  overview_size: 896
+  roi_size: 448
+  prune_old_images_after_commit: true
+  max_images_in_context: 3
+
+adapters:
+  ct_mri_backend: auto        # SimpleITK / MONAI / VolumeCase-Fallback
+  segmentation_backend: auto  # TotalSegmentator / MONAI / Morphology-Fallback
+  wsi_backend: auto           # OpenSlide / TIAToolbox / Pillow-Fallback
+  dynamic_motion_correction: true
+
+retry_policy:
+  max_tool_recoveries: 2
+  api_timeout_seconds: 180
+
+evaluation:
+  separate_mock_and_real: true
+  iou_pass_threshold: 0.50
+
+deployment_modes:
+  default_mode: offline_demo   # offline_demo | local_ai | online_ai
+  allow_silent_fallback_to_mock: false
+
+detector_models:
+  ct_nodule:
+    model_id: unconfigured_ct_nodule_detector
+    version: "0.0.0"
+    weights_path: ""
+    license: "research-only"
+    fallback_policy: heuristic_only
+
+  ct_brain_hemorrhage:
+    model_id: monai_ct_brain_hemorrhage
+    modality: ct_3d
+    body_part: ct_brain
+    source_hub: "MONAI Model Zoo / RSNA-ICH"
+    version: "1.0.0"
+    weights_path: ""
+    fallback_policy: heuristic_only
+
+  ct_abdomen_lesion:
+    model_id: nnunet_liver_abdomen_lesion
+    modality: ct_3d
+    body_part: ct_abdomen
+    source_hub: "nnU-Net Task003_Liver / MSD"
+    version: "1.0.0"
+    weights_path: ""
+    fallback_policy: heuristic_only
+
+  mri_brain_tumor:
+    model_id: monai_brats_mri_segmentation
+    modality: mri_3d
+    body_part: mri_brain
+    source_hub: "MONAI Model Zoo (brats_mri_segmentation)"
+    version: "1.0.0"
+    weights_path: ""
+    fallback_policy: heuristic_only
+
+  ultrasound_nodule:
+    model_id: us_thyroid_breast_nodule_seg
+    modality: ultrasound
+    body_part: ultrasound_lesion
+    source_hub: "MONAI / Open-Ultrasound-Seg"
+    version: "1.0.0"
+    weights_path: ""
+    fallback_policy: heuristic_only
+
+  dynamic_contrast_tracker:
+    model_id: temporal_ceus_lesion_tracker
+    modality: dynamic_video
+    body_part: dynamic_contrast
+    source_hub: "Built-in OpenCV PhaseCorrelate + TIC"
+    version: "1.0.0"
+    weights_path: ""
+    fallback_policy: heuristic_only
+
+  wsi_pathology_nuclei:
+    model_id: tiatoolbox_hovernet_pathology
+    modality: wsi_pathology
+    body_part: wsi_histopathology
+    source_hub: "TIAToolbox HoVer-Net (PanNuke/CoNSeP)"
+    version: "1.0.0"
+    weights_path: ""
+    fallback_policy: heuristic_only

@@ -1,0 +1,67 @@
+[
+  {
+    "case_id": "CASE_CT_001",
+    "modality": "ct_3d",
+    "file_path": "case_ct_nodule.npz",
+    "gt_diagnosis": "肺结节",
+    "gt_bbox_norm": [
+      570,
+      350,
+      710,
+      490
+    ],
+    "naive_units": 48
+  },
+  {
+    "case_id": "CASE_MRI_001",
+    "modality": "mri_3d",
+    "file_path": "case_mri_brain.npz",
+    "gt_diagnosis": "占位性病变",
+    "gt_bbox_norm": [
+      505,
+      270,
+      715,
+      480
+    ],
+    "naive_units": 36
+  },
+  {
+    "case_id": "CASE_US_001",
+    "modality": "ultrasound",
+    "file_path": "case_us_static.mp4",
+    "gt_diagnosis": "低回声结节",
+    "gt_bbox_norm": [
+      365,
+      395,
+      555,
+      635
+    ],
+    "naive_units": 12
+  },
+  {
+    "case_id": "CASE_VID_001",
+    "modality": "dynamic_video",
+    "file_path": "case_us_dynamic.mp4",
+    "gt_diagnosis": "占位性病变",
+    "gt_bbox_norm": [
+      380,
+      380,
+      620,
+      620
+    ],
+    "naive_units": 40
+  },
+  {
+    "case_id": "CASE_WSI_001",
+    "modality": "wsi_pathology",
+    "file_path": "case_wsi_pathology.tif",
+    "gt_diagnosis": "异常增生",
+    "gt_bbox_norm": [
+      590,
+      260,
+      770,
+      440
+    ],
+    "naive_units": 32
+  }
+]

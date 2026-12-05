@@ -1,0 +1,105 @@
+profiles:
+  ct_lung_nodule:
+    label: "专病 1：胸部 CT 肺结节精细筛查"
+    modality: "ct_3d"
+    body_part: "ct_chest"
+    allowed_tools: ["navigate_3d_volume", "commit_evidence_and_measure"]
+    candidate_diagnoses:
+      - "右肺孤立性实性肺结节（高度可疑）"
+      - "左肺孤立性实性肺结节（高度可疑）"
+      - "纯磨玻璃样肺结节（Pure GGO）"
+      - "部分实性/混杂磨玻璃结节（Part-Solid）"
+      - "良性钙化灶或微小结节（建议随访）"
+      - "未见明确异常结节"
+    focused_instruction: |
+      【当前专病锁定：胸部 CT 肺结节筛查（参考 Lung-RADS）】
+      1. 优先使用肺窗（window_preset="lung"）沿 axial 轴位定位结节最大截面积层；
+      2. 必须使用 roi_box 局部放大核验边界，再调用 commit_evidence_and_measure 提交坐标；
+      3. 判读规则参考：实性最大径 < 6mm 且密度均匀光滑优先良性随访；部分实性或 ≥ 8mm 伴不均匀/分叶毛刺高度可疑；核心均值 > +200 HU 且锐利优先良性钙化灶。
+
+  ct_brain_hemorrhage:
+    label: "专病 2：颅脑 CT 出血/卒中与占位评估"
+    modality: "ct_3d"
+    body_part: "ct_brain"
+    allowed_tools: ["navigate_3d_volume", "commit_evidence_and_measure"]
+    candidate_diagnoses:
+      - "急性脑实质高密度出血灶（50~80 HU）"
+      - "脑梗死低密度缺血灶"
+      - "颅内占位性病变伴中线移位"
+      - "颅脑 CT 未见明确急性出血或占位"
+    focused_instruction: |
+      【当前专病锁定：颅脑 CT 急性出血与占位评估】
+      1. 使用脑窗（window_preset="brain"）沿 axial 切面检查基底节、额顶颞枕叶及脑室系统；
+      2. 判读规则参考：急性出血常呈 50~80 HU 局限高密度，缺血梗死常呈低密度（< 25 HU），须结合局部 ROI 与中线是否偏移综合判断。
+
+  ct_abdomen_lesion:
+    label: "专病 3：腹部 CT 肝/实质脏器占位评估"
+    modality: "ct_3d"
+    body_part: "ct_abdomen"
+    allowed_tools: ["navigate_3d_volume", "commit_evidence_and_measure"]
+    candidate_diagnoses:
+      - "肝脏实质性低密度占位（可疑恶性，建议增强核验）"
+      - "单纯性肝囊肿（边界锐利、水样低密度 0~20 HU）"
+      - "肝脏血管瘤或良性增生"
+      - "腹部实质脏器未见明确占位"
+    focused_instruction: |
+      【当前专病锁定：腹部 CT 肝/实质脏器占位评估】
+      1. 使用纵隔/软组织窗（window_preset="mediastinum"）沿 axial 切面定位肝/脾/肾异常密度区；
+      2. 判读规则参考：边界锐利、密度均匀接近水样（0~20 HU）优先囊肿；密度不均匀、边界欠清的软组织占位须重点标注体积、最大径并建议增强 CT/MRI 复核。
+
+  mri_brain_lesion:
+    label: "专病 4：颅脑 MRI 胶质瘤/占位性病变定位"
+    modality: "mri_3d"
+    body_part: "mri_brain"
+    allowed_tools: ["navigate_3d_volume", "commit_evidence_and_measure"]
+    candidate_diagnoses:
+      - "右侧额叶占位性病变（伴周围水肿信号）"
+      - "左侧颞叶/顶叶胶质瘤或占位性病变"
+      - "脑白质缺血灶"
+      - "颅脑 MRI 未见明确异常"
+    focused_instruction: |
+      【当前专病锁定：颅脑 MRI 占位性病变定位（参考 BraTS 规范）】
+      1. 沿 axial 与 coronal 切面定位异常高信号灶最大截面积层；
+      2. 必须使用 roi_box 放大核验病灶边界、核心坏死及中线移位情况，再提交证据坐标。
+
+  ultrasound_mass:
+    label: "专病 5：超声甲状腺/乳腺结节形态学评估"
+    modality: "ultrasound"
+    body_part: "ultrasound_lesion"
+    allowed_tools: ["analyze_temporal_frames", "commit_evidence_and_measure"]
+    candidate_diagnoses:
+      - "实质性低回声结节（边界欠清/纵横比>1，建议进一步穿刺）"
+      - "单纯性囊肿（无回声，边界清晰，后方回声增强）"
+      - "超声未见明确占位"
+    focused_instruction: |
+      【当前专病锁定：超声结节形态学评估（参考 TI-RADS / BI-RADS）】
+      1. 筛选清晰标准切面并围绕可疑结节放大观察回声均匀性、纵横比与边界特征；
+      2. 必须调用 commit_evidence_and_measure 提交定位框后再输出诊断。
+
+  us_dynamic_lesion:
+    label: "专病 6：动态影像/超声造影病灶时相追踪"
+    modality: "dynamic_video"
+    body_part: "dynamic_contrast"
+    allowed_tools: ["analyze_temporal_frames", "commit_evidence_and_measure"]
+    candidate_diagnoses:
+      - "富血供动态占位性病变（动脉期快速高增强/造影峰值强化）"
+      - "低血供囊性/乏血供占位"
+      - "未见明确动态异常强化"
+    focused_instruction: |
+      【当前专病锁定：动态超声/造影时相追踪】
+      1. 使用 sample_mode="motion_peak" 锁定强化峰值帧区间并追踪病灶面积与时间-强度曲线（TIC）变化；
+      2. 严禁凭单帧静止图像下结论。
+
+  wsi_nuclear_atypia:
+    label: "专病 7：全视野病理切片（WSI）细胞核异型核验"
+    modality: "wsi_pathology"
+    body_part: "wsi_histopathology"
+    allowed_tools: ["browse_wsi_pyramid", "commit_evidence_and_measure"]
+    candidate_diagnoses:
+      - "局灶性上皮细胞异常增生 / 可疑浸润癌灶"
+      - "良性反应性增生"
+      - "正常组织切片"
+    focused_instruction: |
+      【当前专病锁定：WSI 病理切片细胞核异型核验】
+      1. 低倍概览跳过空白玻片，定位深染聚集区后必须下钻至 level=0 高倍核验核浆比、核深染与排列紊乱；
+      2. 提交 Level-0 对应归一化坐标后再输出最终结论。
